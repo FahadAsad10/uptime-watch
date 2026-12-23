@@ -21,7 +21,48 @@ it stops answering and again when it's back, and gives every site a public statu
   response times for the last 24 hours, and a list of outages.
 - Only the person who added a site can delete it (a private key kept in their browser).
 
-## How it runs on AWS
+## Run it for free on Cloudflare
+
+There are two versions in this repository: the original for AWS (Python, `src/`, `template.yaml`) and a port for [Cloudflare Workers](https://developers.cloudflare.com/workers/) (TypeScript, `cloudflare/`), whose free plan needs no card. Both serve the same page from `src/*/static/`.
+
+Everything is one Worker:
+
+```
+browser ──> Worker: status pages (static files) + JSON API ──> D1 (SQLite): sites, checks, days, incidents
+Cron Trigger, every 5 minutes ──> same Worker: fetch() every site at once ──> D1 ──> Brevo (down / back up)
+```
+
+- All results of a run are written in one D1 batch.
+- The free plan allows 50 outgoing requests per run, so this server watches at most 30 sites (`MAX_SITES`).
+- On AWS the checker resolves DNS itself and refuses private addresses (SSRF). A Worker's `fetch()` can't reach
+  private networks, so here it refuses private IP addresses and `localhost` up front and leaves the rest to the platform.
+
+### Deploy it on Cloudflare
+
+1. Make a free Cloudflare account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) and open
+   **Workers & Pages** once, so it gives you a `workers.dev` address.
+2. Create an API token: **My Profile > API Tokens > Create Token**, template **Edit Cloudflare Workers**,
+   and add the permission **Account > D1 > Edit**.
+3. In this repository on GitHub: **Settings > Secrets and variables > Actions > New repository secret**,
+   name `CLOUDFLARE_API_TOKEN`, paste the token.
+4. Run **Actions > Deploy to Cloudflare > Run workflow**. The first run creates the database.
+   The run's summary shows the app's address.
+
+Email is optional. Without it the app works and says so on the page. To turn it on, make a free
+[Brevo](https://www.brevo.com/) account (300 emails a day), verify the sender address there, and add two more
+secrets: `BREVO_API_KEY` and `MAIL_FROM` (that sender address). Run the workflow again.
+
+Or from your own machine: `cd cloudflare && npm ci && npx wrangler login && npx wrangler deploy`.
+
+### Test it
+
+```bash
+cd cloudflare && npm ci
+npx vitest run        # 22 tests against a SQLite stand-in for D1
+node test/smoke.mjs   # starts wrangler dev (the real Workers runtime) and drives it over HTTP
+```
+
+## The AWS version
 
 ```
 EventBridge Scheduler, every 5 minutes ──> Lambda: checker (16 checks in parallel)
@@ -46,7 +87,7 @@ Things I had to get right:
 - **Cost stays at zero.** About 8,600 scheduled runs a month, a cap of 100 sites per deployment, at most
   5 new sites per IP per day, and the HTTP API throttled at 10 requests a second.
 
-## Deploy it
+## Deploy it on AWS
 
 Open **CloudShell** in the AWS console and run:
 
@@ -59,7 +100,7 @@ bash scripts/deploy.sh you@example.com
 the SES sandbox, each owner also gets a verification link when they add their email.
 To remove everything: `sam delete --stack-name uptime-watch`.
 
-## Run it locally
+## Run the AWS version locally
 
 ```bash
 pip install -r requirements-dev.txt
@@ -77,6 +118,7 @@ src/uptime_watch/store.py     DynamoDB
 src/uptime_watch/handler.py   HTTP routes
 src/uptime_watch/static/      the page and the charts (plain SVG, no chart library)
 template.yaml                 everything on AWS, one SAM template
+cloudflare/                   the same app as one Cloudflare Worker (TypeScript, D1, Cron Triggers)
 ```
 
 ## License

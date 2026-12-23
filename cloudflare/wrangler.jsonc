@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "uptime-watch",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // The page is the same static folder the AWS version and the GitHub Pages demo use.
+  "assets": {
+    "directory": "../src/uptime_watch/static",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html", "/api/*"]
+  },
+  // No database_id: the first deploy creates the database and links it.
+  "d1_databases": [{ "binding": "DB", "database_name": "uptime-watch" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // The free plan allows 50 outgoing requests per run; 30 sites leaves room for redirects and email.
+  "vars": { "MAX_SITES": "30", "MAIL_FROM_NAME": "Uptime Watch" },
+  "observability": { "enabled": true }
+}

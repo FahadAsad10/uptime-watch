@@ -145,7 +145,8 @@
       $("owner").hidden = !s.owner;
       if (s.owner) {
         $("emailState").textContent = s.email_state === "pending" ? "Alerts go to " + s.email + " once you click the link Amazon Web Services emailed you."
-          : s.email_state === "verified" ? "Alerts go to " + s.email + "." : s.email_state === "demo" ? "In the demo no email is sent." : "No alert email set.";
+          : s.email_state === "verified" || s.email_state === "on" ? "Alerts go to " + s.email + "."
+          : s.email_state === "off" ? "Email isn't set up on this server yet, so no alerts go to " + s.email + "." : s.email_state === "demo" ? "In the demo no email is sent." : "No alert email set.";
       }
     };
     $("delBtn").onclick = async () => {

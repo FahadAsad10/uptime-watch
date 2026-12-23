@@ -1,4 +1,4 @@
-// Stand-in for the AWS API on the demo copy. The three sites are made up and their history is
+// Stand-in for the real API on the demo copy. The three sites are made up and their history is
 // generated from a fixed seed, so it looks the same every time. Nothing is really checked.
 (function () {
   const KEY = "uptime-demo-db";
