@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-mode="demo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uptime Watch: know when your website goes down</title>
+<meta name="description" content="Checks a website every 5 minutes and emails you when it goes down and when it comes back. A public status page included.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="watch.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">Uptime Watch</a>
+    <span class="where" id="where"></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="demo-note" id="demoNote" hidden>
+    This is the demo copy. The three sites below are made up and their history is sample data; nothing is really being checked.
+    The real one runs on AWS (Lambda every 5 minutes, DynamoDB, SES). <a href="https://github.com/FahadAsad10/uptime-watch">Code on GitHub</a>.
+  </p>
+
+  <section data-view="home" hidden>
+    <div class="home">
+      <div>
+        <h1>Find out your website is down <em>before your customers do.</em></h1>
+        <p class="lede">The restaurant's booking page, the dentist's site, the little shop online. When one of them goes down
+          on a Saturday nobody notices until Monday. This checks a site every 5 minutes and emails you when it
+          stops answering, and again when it's back.</p>
+        <form id="addForm" class="add">
+          <label>Website address<input id="aUrl" required placeholder="forno-rossi.it" inputmode="url" autocomplete="url"></label>
+          <div class="grid">
+            <label>Name it<input id="aName" maxlength="60" placeholder="Forno Rossi"></label>
+            <label>Email for alerts <span class="opt">(optional)</span><input id="aEmail" type="email" placeholder="you@example.com" autocomplete="email"></label>
+          </div>
+          <div class="actions"><button class="primary" type="submit" id="addBtn">Start watching</button><span class="msg" id="addMsg" role="status"></span></div>
+        </form>
+      </div>
+      <div>
+        <h2 class="side-h">Watching from this device</h2>
+        <ul class="sites" id="sites"></ul>
+        <p class="small" id="noSites">Nothing yet. Add a site and it shows up here.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="status" hidden>
+    <a class="back" href="#">All sites</a>
+    <div class="status-head">
+      <div>
+        <h1 id="sName"></h1>
+        <a class="url mono" id="sUrl" rel="noopener" target="_blank"></a>
+      </div>
+      <div class="state" id="sState"></div>
+    </div>
+    <p class="checked mono" id="sChecked"></p>
+
+    <div class="tiles">
+      <div class="tile"><div class="label mono">uptime, last 24 hours</div><div class="num" id="u24"></div></div>
+      <div class="tile"><div class="label mono">uptime, last 30 days</div><div class="num" id="u30"></div></div>
+      <div class="tile"><div class="label mono">typical response today</div><div class="num" id="med"></div></div>
+    </div>
+
+    <h2 class="chart-h">Last 30 days</h2>
+    <p class="small">Each bar is a day. Green means every check passed that day; red means it was down for at least one check. Hover for details.</p>
+    <div class="chart" id="daysChart"></div>
+
+    <h2 class="chart-h">Response time, last 24 hours</h2>
+    <p class="small">Milliseconds for the site to answer, one point per check. Gaps are failed checks.</p>
+    <div class="chart" id="msChart"></div>
+
+    <h2 class="chart-h">Outages</h2>
+    <ul class="incidents" id="incidents"></ul>
+
+    <div class="share">
+      <h3>Share this page</h3>
+      <p class="small">Anyone with the link can see this status page. Only you can delete the site.</p>
+      <div class="copy"><input id="shareUrl" readonly><button type="button" data-copy="shareUrl">Copy</button></div>
+    </div>
+    <div class="owner" id="owner" hidden>
+      <p class="small" id="emailState"></p>
+      <button type="button" class="danger" id="delBtn">Stop watching and delete the history</button>
+    </div>
+  </section>
+</main>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<footer class="wrap foot">
+  <span>Made by <a href="https://fahadasad10.github.io/">Fahad Asad</a>. Runs on AWS Lambda, EventBridge Scheduler, DynamoDB and SES.</span>
+</footer>
+
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

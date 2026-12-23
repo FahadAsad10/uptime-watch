@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Uptime Watch - checks small business websites every 5 minutes and emails when one goes down.
+
+Parameters:
+  SenderEmail:
+    Type: String
+    Default: ""
+    Description: Address alerts come from. It must be verified in SES. Leave empty to turn email off.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional. Where to send an alarm if the app starts throwing errors.
+  MaxSites:
+    Type: Number
+    Default: 100
+    Description: The most sites this deployment will watch (keeps the bill at zero).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 15
+    CodeUri: src/
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        SENDER: !Ref SenderEmail
+        MAX_SITES: !Ref MaxSites
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+        - { AttributeName: GSI1PK, AttributeType: S }
+        - { AttributeName: GSI1SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - { AttributeName: GSI1PK, KeyType: HASH }
+            - { AttributeName: GSI1SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, DELETE]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: uptime_watch.handler.lambda_handler
+      Description: Uptime Watch web app, status pages and JSON API
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: [ses:CreateEmailIdentity, ses:GetEmailIdentity]
+              Resource: "*"
+      Events:
+        Root:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /, Method: ANY }
+        Everything:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: "/{proxy+}", Method: ANY }
+
+  CheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: uptime_watch.checker.lambda_handler
+      Description: Checks every site, records results, emails on outages
+      Timeout: 120
+      MemorySize: 512
+      Environment:
+        Variables:
+          APP_URL: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendEmail, ses:GetEmailIdentity]
+              Resource: "*"
+      Events:
+        EveryFiveMinutes:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(5 minutes)
+            RetryPolicy: { MaximumRetryAttempts: 0 }
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 14
+
+  CheckLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${CheckFunction}
+      RetentionInDays: 14
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  ErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmDescription: The Uptime Watch API threw errors in the last 15 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: FunctionName, Value: !Ref ApiFunction }
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  CheckerFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmDescription: The checker itself failed twice in an hour (the watcher needs watching too)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: FunctionName, Value: !Ref CheckFunction }
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 2
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+Outputs:
+  AppUrl:
+    Description: Open this in a browser
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+  TableName:
+    Value: !Ref Table
