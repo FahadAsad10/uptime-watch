@@ -6,6 +6,8 @@ The restaurant's booking page, the dentist's site, the little shop online. When 
 Saturday, often nobody notices until Monday. Uptime Watch checks a site every 5 minutes, emails the owner when
 it stops answering and again when it's back, and gives every site a public status page they can share.
 
+**Live:** https://uptime-watch.m-fahadasadshaikh.workers.dev (runs on Cloudflare Workers' free plan). It watches my portfolio site: [status page](https://uptime-watch.m-fahadasadshaikh.workers.dev/#s/SJIWEXc7)
+
 **Try the demo:** https://fahadasad10.github.io/uptime-watch/ (three made-up sites with sample history)
 
 ![A status page during an outage](docs/status-down.png)
